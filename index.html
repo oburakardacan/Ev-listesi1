@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17806a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Evin Listesi</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f6f5;--card:#fff;--ink:#16211e;--mute:#62726d;--line:#dde6e3;--acc:#17806a;--on:#fff;--new:#fde9c9;--newi:#7a4304}
+@media (prefers-color-scheme:dark){:root{--bg:#121918;--card:#1b2422;--ink:#e9f1ee;--mute:#92a39d;--line:#2a3532;--acc:#3fb596;--on:#06241c;--new:#4a3515;--newi:#ffd9a0}}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:560px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:24px;margin:8px 0 4px}
+h2{font-size:18px;margin:0 0 12px}
+.sub{color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0;font-size:14px}
+.card .btn{display:block;margin-top:10px}
+.add{display:flex;gap:8px;margin:12px 0 8px}
+input{flex:1;min-width:0;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{font:inherit;cursor:pointer}
+.btn{padding:12px 18px;border:0;border-radius:12px;background:var(--acc);color:var(--on);font-weight:600}
+.lnk{background:none;border:0;color:var(--acc);font-size:14px;font-weight:600;padding:4px 0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.chip{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px}
+.tabs{display:flex;background:var(--line);border-radius:12px;padding:3px;margin:8px 0 12px}
+.tab{flex:1;border:0;background:none;color:var(--mute);padding:9px;border-radius:10px;font-weight:600}
+.tab[aria-selected=true]{background:var(--card);color:var(--ink)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.ck{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--acc);background:none;color:var(--on);font-size:16px;line-height:1;padding:0}
+.done .ck{background:var(--acc)}
+.tx{flex:1;min-width:0}
+.nm{font-weight:600;overflow-wrap:anywhere}
+.done .nm{text-decoration:line-through;color:var(--mute)}
+.meta{font-size:12.5px;color:var(--mute)}
+.new{font-size:11px;font-weight:700;background:var(--new);color:var(--newi);border-radius:999px;padding:2px 8px}
+.x{border:0;background:none;color:var(--mute);font-size:22px;line-height:1;padding:4px 8px}
+.empty{text-align:center;color:var(--mute);padding:28px 8px}
+.clear{display:block;margin:14px auto 0;background:none;border:0;color:var(--mute);text-decoration:underline;font-size:14px}
+.toast{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);max-width:536px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:14px;font-weight:600;transform:translateY(-160%);transition:transform .25s;z-index:20;pointer-events:none}
+.toast.show{transform:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛒 Evin Listesi</h1>
+  <div class="card" id="setup" hidden>
+    <h2>Başlayalım</h2>
+    <button class="btn" id="mk">Yeni liste oluştur</button>
+    <p>Eşin zaten kurduysa onun ev kodunu gir:</p>
+    <div class="add"><input id="code" placeholder="Ev kodu" autocapitalize="none" autocomplete="off" spellcheck="false"><button class="btn" id="jn">Katıl</button></div>
+  </div>
+  <div id="main" hidden>
+    <div class="sub"><span>Ev kodu: <b id="hc"></b></span><button class="lnk" id="shc">Kodu eşine gönder</button></div>
+    <div class="card" id="nt" hidden></div>
+    <div class="add"><input id="in" placeholder="Eksik ne var? (ör. süt)" maxlength="80" enterkeyhint="done" autocomplete="off"><button class="btn" id="addb">Ekle</button></div>
+    <div class="chips" id="chips"></div>
+    <div class="tabs" role="tablist"><button class="tab" id="t0" role="tab" aria-selected="true"></button><button class="tab" id="t1" role="tab" aria-selected="false"></button></div>
+    <ul id="list"></ul>
+    <div class="empty" id="emp" hidden></div>
+    <button class="clear" id="clr" hidden>Alınanları temizle</button>
+    <button class="clear" id="out">Başka bir koda geç</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="firebase-config.js"></script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,collection,doc,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {getMessaging,getToken,isSupported} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js';
+
+const $=id=>document.getElementById(id),C=self.FIREBASE_CONFIG;
+const app=initializeApp(C),auth=getAuth(app),db=getFirestore(app);
+const CH=['Süt','Ekmek','Yumurta','Deterjan','Tuvalet kâğıdı','Çöp poşeti'];
+let hid=localStorage.getItem('hid'),me,items=[],tab=0,ready=false,fresh=new Set(),nk=new Map(),seen=Number(localStorage.getItem('seen'))||0,tt,ct;
+const tl=s=>String(s).toLocaleLowerCase('tr');
+const col=()=>collection(db,'households',hid,'items');
+const ref=id=>doc(db,'households',hid,'items',id);
+
+const toast=(m,buzz)=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),5000);if(buzz)try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}};
+const when=ts=>{if(!ts)return'';const d=new Date(ts);return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('tr-TR',{day:'numeric',month:'short'})};
+
+function render(){
+  const need=items.filter(i=>!i.done).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  const got=items.filter(i=>i.done).sort((a,b)=>(b.up||0)-(a.up||0));
+  $('t0').textContent='Eksikler ('+need.length+')';$('t1').textContent='Alınanlar ('+got.length+')';
+  const arr=tab?got:need,ul=$('list');ul.textContent='';
+  for(const i of arr){
+    const li=document.createElement('li');if(i.done)li.className='done';
+    const ck=document.createElement('button');ck.className='ck';ck.textContent=i.done?'✓':'';
+    ck.setAttribute('aria-label',i.done?'Listeye geri al':'Alındı olarak işaretle');ck.onclick=()=>toggle(i);
+    const tx=document.createElement('div');tx.className='tx';
+    const nm=document.createElement('div');nm.className='nm';nm.textContent=String(i.name||'');
+    const mt=document.createElement('div');mt.className='meta';
+    const mine=(i.done?i.upBy:i.by)===me;
+    mt.textContent=(i.done?(mine?'Sen aldın':'Eşin aldı'):(mine?'Sen ekledin':'Eşin ekledi'))+', '+when(i.done?i.up:i.ts);
+    tx.append(nm,mt);li.append(ck,tx);
+    if(fresh.has(i.id)){const b=document.createElement('span');b.className='new';b.textContent='Yeni';li.append(b)}
+    const x=document.createElement('button');x.className='x';x.textContent='×';x.setAttribute('aria-label','Sil');x.onclick=()=>del(i);
+    li.append(x);ul.append(li);
+  }
+  const e=$('emp');e.hidden=arr.length>0;
+  e.textContent=!ready?'Liste yükleniyor…':tab?'Henüz alınan bir şey yok.':'Her şey tamam 🎉 Eksik bir şey yok.';
+  $('clr').hidden=!(tab&&got.length);
+}
+
+const w=async f=>{try{await f()}catch(e){toast('Kaydedilemedi: '+(e.code||e.message))}};
+function add(n){
+  n=String(n).trim().replace(/\s+/g,' ');if(!n)return;
+  if(!me){toast('Bağlanıyor, birkaç saniye sonra dene');return}
+  if(items.some(i=>!i.done&&tl(i.name)===tl(n))){toast('Bu zaten listede');return}
+  const t=Date.now();w(()=>addDoc(col(),{name:n,done:false,by:me,ts:t,up:t,upBy:me}));
+}
+function toggle(i){fresh.delete(i.id);const t=Date.now();w(()=>updateDoc(ref(i.id),i.done?{done:false,ts:t,up:t,upBy:me}:{done:true,up:t,upBy:me}))}
+function del(i){fresh.delete(i.id);w(()=>deleteDoc(ref(i.id)))}
+
+function catchUp(){
+  const n=items.filter(i=>i.up>seen&&i.upBy!==me);
+  if(seen&&n.length){n.forEach(i=>fresh.add(i.id));toast('🔔 Sen yokken '+n.length+' yeni hareket var',true)}
+  seen=Date.now();localStorage.setItem('seen',seen);render();
+}
+function onSnap(s){
+  const first=!ready;
+  items=s.docs.map(d=>({...d.data(),id:d.id}));ready=true;
+  if(first){catchUp();return}
+  if(!document.hidden){
+    for(const c of s.docChanges()){
+      const d=c.doc.data();
+      if(c.type==='removed'||d.upBy===me||nk.get(c.doc.id)===d.up)continue;
+      nk.set(c.doc.id,d.up);fresh.add(c.doc.id);
+      toast(c.type==='added'?'🛒 Eklendi: '+d.name:d.done?'✅ Alındı: '+d.name:'🛒 Tekrar eksik: '+d.name,true);
+    }
+    seen=Date.now();localStorage.setItem('seen',seen);
+  }
+  render();
+}
+
+/* ---- Bildirimler (uygulama kapalıyken de) ---- */
+async function push(quiet){
+  try{
+    if(!(await isSupported())){toast('Bu cihaz bildirimi desteklemiyor');return}
+    if(await Notification.requestPermission()!=='granted'){notifUI();return}
+    const reg=await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    await navigator.serviceWorker.ready;
+    const tok=await getToken(getMessaging(app),{vapidKey:C.vapidKey,serviceWorkerRegistration:reg});
+    await setDoc(doc(db,'households',hid,'tokens',tok),{uid:me,t:Date.now()});
+    if(!quiet)toast('🔔 Bildirimler açık');
+    notifUI();
+  }catch(e){toast('Bildirim açılamadı: '+(e.code||e.message))}
+}
+function notifUI(){
+  const b=$('nt'),ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  const sa=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  b.textContent='';b.hidden=false;
+  if(!('Notification' in window)||!('serviceWorker' in navigator)){
+    if(ios&&!sa)b.textContent='📲 iPhone’da bildirim için: Safari’de Paylaş ▸ Ana Ekrana Ekle, sonra uygulamayı ana ekrandaki simgeden aç.';
+    else b.hidden=true;
+    return;
+  }
+  if(Notification.permission==='granted'){b.hidden=true;return}
+  if(Notification.permission==='denied'){b.textContent='🔕 Bildirimler kapalı. Telefon ayarlarından bu uygulama için bildirime izin ver.';return}
+  const t=document.createElement('span');t.textContent='Eşin bir şey eklediğinde uygulama kapalıyken de haber alman için:';
+  const btn=document.createElement('button');btn.className='btn';btn.textContent='🔔 Bildirimleri aç';btn.onclick=()=>push(false);
+  b.append(t,btn);
+}
+
+/* ---- Kurulum / başlangıç ---- */
+async function start(){
+  $('setup').hidden=true;$('main').hidden=false;$('hc').textContent=hid;render();
+  try{me=(await signInAnonymously(auth)).user.uid}catch(e){toast('Giriş yapılamadı: '+(e.code||e.message));return}
+  onSnapshot(col(),onSnap,e=>toast('Liste okunamadı: '+(e.code||e.message)));
+  notifUI();
+  if('Notification' in window&&Notification.permission==='granted')push(true);
+}
+const rnd=()=>{const a='abcdefghjkmnpqrstuvwxyz23456789';return[...crypto.getRandomValues(new Uint8Array(16))].map(x=>a[x%a.length]).join('')};
+const join=h=>{hid=h;localStorage.setItem('hid',h);start()};
+$('mk').onclick=()=>join(rnd());
+$('jn').onclick=()=>{const h=$('code').value.toLowerCase().replace(/[^a-z0-9]/g,'');if(h.length<12){toast('Kod en az 12 karakter olmalı');return}join(h)};
+$('shc').onclick=async()=>{
+  const m='Evin Listesi ev kodu: '+hid+'\nUygulama: '+location.origin;
+  try{if(navigator.share)await navigator.share({text:m});else{await navigator.clipboard.writeText(m);toast('Kopyalandı')}}catch(e){}
+};
+$('out').onclick=()=>{localStorage.removeItem('hid');location.reload()};
+
+$('addb').onclick=()=>{add($('in').value);$('in').value='';$('in').focus()};
+$('in').onkeydown=e=>{if(e.key==='Enter')$('addb').click()};
+const sel=()=>{$('t0').setAttribute('aria-selected',tab===0);$('t1').setAttribute('aria-selected',tab===1);render()};
+$('t0').onclick=()=>{tab=0;sel()};$('t1').onclick=()=>{tab=1;sel()};
+const rst=()=>{clearTimeout(ct);const b=$('clr');delete b.dataset.arm;b.textContent='Alınanları temizle'};
+$('clr').onclick=()=>{
+  const b=$('clr');
+  if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Emin misin? Tekrar dokun';ct=setTimeout(rst,4000);return}
+  rst();items.filter(i=>i.done).forEach(i=>del(i));
+};
+CH.forEach(c=>{const b=document.createElement('button');b.className='chip';b.textContent='+ '+c;b.onclick=()=>add(c);$('chips').append(b)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)catchUp()});
+hid?start():($('setup').hidden=false);
+</script>
+</body>
+</html>
